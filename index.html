@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Grade Tracker</title>
+<style>
+:root{--bg:#f4f6fb;--panel:#fff;--ink:#172033;--muted:#667085;--line:#e5e9f2;--accent:#4f46e5;--accent2:#4338ca;--red:#dc2626;--green:#15803d;--shadow:0 12px 35px rgba(25,35,70,.07)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Arial}
+header{background:linear-gradient(120deg,#252b63,#4f46e5);color:white;padding:30px 22px}
+.header-inner,main{max-width:1100px;margin:auto}.eyebrow{text-transform:uppercase;letter-spacing:.13em;font-size:11px;font-weight:700;opacity:.8}
+h1{font-size:clamp(27px,4vw,36px);margin:5px 0}.sub{opacity:.85;margin:0}
+main{padding:24px 18px 50px}.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:20px}
+.stat,.panel{background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow)}
+.stat{padding:17px 19px}.stat-label{color:var(--muted);font-size:13px}.stat-value{font-size:27px;font-weight:750;margin-top:3px}
+.layout{display:grid;grid-template-columns:340px 1fr;gap:18px;align-items:start}.panel{padding:20px}
+h2{font-size:18px;margin:0 0 15px}.field{margin-bottom:13px}label{display:block;font-size:13px;font-weight:650;margin-bottom:6px}
+input{width:100%;padding:11px 12px;border:1px solid #d6dbea;border-radius:9px;font:inherit;background:white;color:var(--ink);outline:none}
+input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #4f46e51c}
+button{border:0;border-radius:9px;padding:10px 13px;font:650 13px inherit;cursor:pointer;transition:.15s}
+button:focus-visible{outline:3px solid #a5b4fc;outline-offset:2px}
+.primary{background:var(--accent);color:white;width:100%;padding:12px}.primary:hover{background:var(--accent2)}
+.secondary{background:#eef0ff;color:#3730a3}.danger{background:#fff0f0;color:#b91c1c}.small{padding:7px 10px}
+.hint,.muted{color:var(--muted);font-size:12px}.grade-inputs{display:grid;gap:8px}.grade-row{display:flex;gap:7px}.grade-row input{min-width:0}.grade-row button{flex:0 0 36px}
+.form-actions{display:flex;gap:8px;margin-top:12px}.form-actions button{flex:1}
+.toolbar{display:flex;gap:9px;align-items:center;margin-bottom:14px}.toolbar input{flex:1}.toolbar button{white-space:nowrap}
+.table-wrap{overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:570px}th,td{text-align:left;padding:12px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--muted);font-weight:700}
+td{font-size:13px}.student-name{font-weight:700}.grades{max-width:230px;color:#475467;overflow-wrap:anywhere}
+.pill{display:inline-block;padding:3px 8px;border-radius:20px;background:#eef0ff;color:#3730a3;font-weight:750;font-size:12px}
+.actions{display:flex;gap:6px;white-space:nowrap}.empty{text-align:center;padding:35px 12px;color:var(--muted)}
+.notice{margin:0 0 14px;padding:10px 12px;border-radius:9px;font-size:13px;display:none}.notice.error{display:block;background:#fff1f2;color:#be123c}.notice.success{display:block;background:#ecfdf3;color:#166534}
+.footer-note{margin-top:16px;color:var(--muted);font-size:12px}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.stats{gap:9px}.stat{padding:13px}.stat-value{font-size:23px}}
+@media(max-width:480px){.stats{grid-template-columns:1fr}.toolbar{flex-wrap:wrap}.toolbar input{flex-basis:100%}.toolbar button{flex:1}}
+</style>
+</head>
+<body>
+<header><div class="header-inner"><div class="eyebrow">Classroom tools</div><h1>Student Grade Tracker</h1><p class="sub">Manage students, record grades, and keep an eye on class performance.</p></div></header>
+<main>
+<section class="stats" aria-label="Class summary">
+  <div class="stat"><div class="stat-label">Students</div><div class="stat-value" id="studentTotal">0</div></div>
+  <div class="stat"><div class="stat-label">Grades recorded</div><div class="stat-value" id="gradeTotal">0</div></div>
+  <div class="stat"><div class="stat-label">Class average</div><div class="stat-value" id="classAverage">—</div></div>
+</section>
+<div class="layout">
+<section class="panel">
+  <h2 id="formTitle">Add a student</h2>
+  <div id="notice" class="notice" role="status"></div>
+  <form id="studentForm" novalidate>
+    <div class="field"><label for="studentName">Student name</label><input id="studentName" maxlength="70" placeholder="e.g. Jordan Lee" autocomplete="off" required></div>
+    <div class="field"><label>Grades (0–100)</label><div id="gradeInputs" class="grade-inputs"></div><div class="form-actions"><button class="secondary" type="button" id="addGradeBtn">＋ Add grade</button><button class="secondary" type="button" id="clearGradesBtn">Clear grades</button></div><p class="hint">Enter at least one grade. Decimals are allowed.</p></div>
+    <button class="primary" type="submit" id="saveBtn">Add student</button>
+    <button type="button" id="cancelEdit" class="secondary" style="display:none;width:100%;margin-top:8px">Cancel editing</button>
+  </form>
+</section>
+<section class="panel">
+  <div class="toolbar"><input id="search" placeholder="Search students..." aria-label="Search students"><button class="secondary" id="exportBtn" type="button">Export CSV</button></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Student</th><th>Grades</th><th>Average</th><th>Letter</th><th>Actions</th></tr></thead>
+      <tbody id="studentRows"></tbody>
+    </table>
+    <div id="emptyState" class="empty">No students yet. Add a student to get started.</div>
+  </div>
+  <p class="footer-note">Your records are saved in this browser on this device. They are not synced to other devices.</p>
+</section>
+</div>
+</main>
+<script>
+const STORAGE_KEY = "student-grade-tracker-v1";
+let students = loadStudents();
+let editingId = null;
+
+const $ = id => document.getElementById(id);
+function loadStudents(){
+  try {
+    const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]");
+    if (!Array.isArray(saved)) return [];
+    return saved.filter(s => s && typeof s.id === "string" && typeof s.name === "string" &&
+      Array.isArray(s.grades) && s.grades.length > 0 &&
+      s.grades.every(g => typeof g === "number" && Number.isFinite(g) && g >= 0 && g <= 100));
+  } catch { return []; }
+}
+function persist(){
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(students));
+    return true;
+  } catch (error) {
+    // Some embedded previews block browser storage. The app should still work
+    // for the current session even when saving between visits is unavailable.
+    return false;
+  }
+}
+function showNotice(message, type="error"){
+  const el=$("notice"); el.textContent=message; el.className="notice "+type;
+}
+function clearNotice(){ $("notice").className="notice"; $("notice").textContent=""; }
+function addGradeInput(value=""){
+  const row=document.createElement("div"); row.className="grade-row";
+  const field=document.createElement("input"); field.type="number"; field.min="0"; field.max="100"; field.step="any"; field.placeholder="Grade"; field.value=value; field.setAttribute("aria-label","Grade");
+  const remove=document.createElement("button"); remove.type="button"; remove.className="danger"; remove.textContent="×"; remove.title="Remove this grade"; remove.setAttribute("aria-label","Remove grade");
+  remove.addEventListener("click",()=>{ if($("gradeInputs").children.length===1){field.value="";showNotice("A student needs at least one grade.");} else row.remove(); });
+  row.append(field,remove); $("gradeInputs").append(row);
+}
+function getGrades(){
+  const fields=[...$("gradeInputs").querySelectorAll("input")];
+  if(!fields.length) throw Error("Enter at least one grade.");
+  return fields.map((field,i)=>{
+    const raw=field.value.trim(), n=Number(raw);
+    if(raw==="" || !Number.isFinite(n) || n<0 || n>100) throw Error(`Grade ${i+1} must be a number from 0 to 100.`);
+    return n;
+  });
+}
+function average(grades){ return grades.reduce((a,b)=>a+b,0)/grades.length; }
+function letter(avg){ return avg>=90?"A":avg>=80?"B":avg>=70?"C":avg>=60?"D":"F"; }
+function escapeHTML(value){ return String(value).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function resetForm(){
+  editingId=null; $("studentForm").reset(); $("gradeInputs").replaceChildren(); addGradeInput();
+  $("formTitle").textContent="Add a student"; $("saveBtn").textContent="Add student"; $("cancelEdit").style.display="none"; clearNotice();
+}
+function render(){
+  const totalGrades=students.reduce((n,s)=>n+s.grades.length,0);
+  const allGrades=students.flatMap(s=>s.grades);
+  $("studentTotal").textContent=students.length;
+  $("gradeTotal").textContent=totalGrades;
+  $("classAverage").textContent=allGrades.length?average(allGrades).toFixed(2)+"%":"—";
+  const query=$("search").value.trim().toLowerCase();
+  const shown=students.filter(s=>s.name.toLowerCase().includes(query));
+  $("studentRows").replaceChildren();
+  $("emptyState").style.display=shown.length?"none":"block";
+  $("emptyState").textContent=students.length?"No matching students.":"No students yet. Add a student to get started.";
+  shown.forEach(s=>{
+    const avg=average(s.grades), tr=document.createElement("tr");
+    tr.innerHTML=`<td><span class="student-name">${escapeHTML(s.name)}</span></td>
+      <td class="grades">${s.grades.map(g=>g.toString()).join(", ")}</td>
+      <td><strong>${avg.toFixed(2)}%</strong></td><td><span class="pill">${letter(avg)}</span></td>
+      <td><div class="actions"><button class="secondary small" data-edit="${s.id}">Edit</button><button class="danger small" data-delete="${s.id}">Delete</button></div></td>`;
+    $("studentRows").append(tr);
+  });
+}
+$("studentForm").addEventListener("submit",e=>{
+  e.preventDefault(); clearNotice();
+  const name=$("studentName").value.trim();
+  if(!name){showNotice("Enter a student name.");return;}
+  if(students.some(s=>s.name.toLowerCase()===name.toLowerCase() && s.id!==editingId)){showNotice("A student with that name already exists.");return;}
+  let grades; try{grades=getGrades();}catch(err){showNotice(err.message);return;}
+  const wasEditing = editingId !== null;
+  if(editingId){
+    const s=students.find(x=>x.id===editingId);
+    if(!s){showNotice("That student could not be found.");return;}
+    s.name=name;s.grades=grades;
+  } else {
+    const id = (globalThis.crypto && typeof globalThis.crypto.randomUUID === "function")
+      ? globalThis.crypto.randomUUID()
+      : String(Date.now()) + "-" + Math.random().toString(16).slice(2);
+    students.push({id,name,grades});
+  }
+  const saved = persist();
+  render();
+  resetForm();
+  showNotice(
+    saved ? (wasEditing ? "Student updated successfully." : "Student added successfully.")
+          : "Student added/updated for this session, but this preview blocks browser storage. Download and open the HTML file in your browser to save records between visits.",
+    saved ? "success" : "error"
+  );
+});
+$("addGradeBtn").addEventListener("click",()=>{if($("gradeInputs").children.length>=50){showNotice("You can enter up to 50 grades per student.");return;}addGradeInput();clearNotice();});
+$("clearGradesBtn").addEventListener("click",()=>{$("gradeInputs").replaceChildren();addGradeInput();clearNotice();});
+$("cancelEdit").addEventListener("click",resetForm);
+$("search").addEventListener("input",render);
+$("studentRows").addEventListener("click",e=>{
+  const edit=e.target.closest("[data-edit]"), del=e.target.closest("[data-delete]");
+  if(edit){
+    const s=students.find(x=>x.id===edit.dataset.edit);if(!s)return;
+    editingId=s.id;$("studentName").value=s.name;$("gradeInputs").replaceChildren();s.grades.forEach(g=>addGradeInput(g));
+    $("formTitle").textContent="Edit student";$("saveBtn").textContent="Save changes";$("cancelEdit").style.display="block";clearNotice();
+    $("studentName").focus();window.scrollTo({top:0,behavior:"smooth"});
+  }
+  if(del){
+    const s=students.find(x=>x.id===del.dataset.delete);if(!s)return;
+    if(confirm(`Delete ${s.name} and all of their grades?`)){
+      students=students.filter(x=>x.id!==s.id);
+      if(editingId===s.id)resetForm();
+      const saved = persist();
+      render();
+      if(!saved) showNotice("Student deleted for this session, but this preview blocks browser storage. Download and open the HTML file in your browser to save changes between visits.","error");
+    }
+  }
+});
+$("exportBtn").addEventListener("click",()=>{
+  if(!students.length){showNotice("There are no student records to export.");return;}
+  const quote=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const rows=[["Student","Grades","Average","Letter Grade"],...students.map(s=>[s.name,s.grades.join("; "),average(s.grades).toFixed(2),letter(average(s.grades))])];
+  const csv=rows.map(row=>row.map(quote).join(",")).join("\r\n");
+  const blob=new Blob(["\uFEFF"+csv],{type:"text/csv;charset=utf-8;"});
+  const url=URL.createObjectURL(blob),a=document.createElement("a");a.href=url;a.download="student-grades.csv";a.click();URL.revokeObjectURL(url);
+});
+addGradeInput();render();
+</script>
+</body>
+</html>
